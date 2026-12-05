@@ -28,6 +28,6 @@ struct BreakScheduler {
     }
 
     func due(_ settings: BreakSettings) -> Set<BreakKind> {
-        Set(BreakKind.allCases.filter { workedSeconds($0) >= settings.interval($0) })
+        Set(settings.enabledKinds.filter { workedSeconds($0) >= settings.interval($0) })
     }
 }

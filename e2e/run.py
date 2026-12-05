@@ -327,8 +327,8 @@ def presentation_mode_expires(app, check):
 
 
 @scenario
-def lock_stops_work_and_credits_eye(app, check):
-    """Locking stops work time; a 30s lock covers the 20s eye break but not the 2m movement break."""
+def lock_stops_work_and_resets_timers(app, check):
+    """Locking means you walked away: work time stops, and unlocking resets both timers."""
     app.ctl("advance", 600)
     s = app.ctl("lock")
     check.eq(s["status"], "Away · Screen locked", "status while locked")
@@ -336,19 +336,30 @@ def lock_stops_work_and_credits_eye(app, check):
     check.eq(s["worked"]["eye"], 600, "no work time while locked")
     s = app.ctl("unlock")
     returned = app.events("returned")
-    check.eq([(r["seconds"], r["credited"]) for r in returned], [(30, ["eye"])], "returned event")
-    check.eq(s["worked"], {"eye": 0, "move": 600}, "eye credited, movement kept")
+    check.eq([(r["seconds"], r["deliberate"], r["credited"]) for r in returned], [(30, True, ["eye", "move"])], "returned event")
+    check.eq(s["worked"], {"eye": 0, "move": 0}, "both timers reset")
 
 
 @scenario
-def brief_lock_credits_nothing(app, check):
-    """A lock shorter than any break duration credits nothing and loses no progress."""
-    app.ctl("advance", 600)
+def any_lock_resets_timers(app, check):
+    """Even a brief lock resets both timers: locking is a deliberate 'I'm stepping away'."""
+    app.ctl("advance", 2900)
     app.ctl("lock")
     app.ctl("advance", 10)
     s = app.ctl("unlock")
-    check.eq(app.events("returned")[0]["credited"], [], "credited kinds")
-    check.eq(s["worked"], {"eye": 600, "move": 600}, "work time kept")
+    check.eq(app.events("returned")[0]["credited"], ["eye", "move"], "credited kinds")
+    check.eq((s["worked"], s["due"]), ({"eye": 0, "move": 0}, []), "timers reset, nothing due")
+
+
+@scenario
+def brief_display_sleep_credits_by_length(app, check):
+    """Displays sleeping (not a lock) can happen while you sit there: only breaks the time covered are credited."""
+    app.ctl("advance", 600)
+    app.ctl("displays-sleep")
+    app.ctl("advance", 30)
+    s = app.ctl("displays-wake")
+    check.eq([(r["deliberate"], r["credited"]) for r in app.events("returned")], [(False, ["eye"])], "only the 20s eye break covered")
+    check.eq(s["worked"], {"eye": 0, "move": 600}, "movement progress kept")
 
 
 @scenario
@@ -885,6 +896,44 @@ def overlay_windows_cover_every_display(app, check):
     app.ctl("advance", 20)
     app.ctl("advance", 4)
     check.eq(app.ctl("state")["overlayWindows"], [], "windows closed when the overlay clears")
+
+
+
+@scenario
+def eye_breaks_can_be_turned_off(app, check):
+    """With eye breaks off, only movement reminders come, and the menu shows only the movement countdown."""
+    s = app.ctl("settings", json.dumps({"eyeBreaksEnabled": False}))
+    check.eq(s["status"], "Move in 50m", "status shows only movement")
+    s = app.ctl("advance", 2999)
+    check.eq((s["remindersDelivered"], s["due"]), (0, []), "no eye reminder at 20 or 40 min")
+    check.eq(s["menuBar"][1], "1s", "menu bar counts down to the movement break")
+    app.ctl("advance", 1)
+    check.eq([r["kinds"] for r in app.reminders()], [["move"]], "movement reminder at 50 min")
+
+
+@scenario
+def all_breaks_off(app, check):
+    """With both break types off, nothing is ever due and the status says so."""
+    s = app.ctl("settings", json.dumps({"eyeBreaksEnabled": False, "moveBreaksEnabled": False}))
+    check.eq(s["status"], "Breaks are off", "status")
+    s = app.ctl("advance", 3600)
+    check.eq((s["remindersDelivered"], s["due"], s["menuBar"][1]), (0, [], ""), "no reminders, no countdown")
+
+
+@scenario(overlay=True)
+def already_did_it(app, check):
+    """'I already did it' on the prompt or during the countdown credits the break and shows the done screen."""
+    app.ctl("advance", 1200)
+    app.ctl("render", "overlay", app.dir / "prompt-with-already-did-it.png")
+    s = app.ctl("prompt", "already")
+    check.eq((s["overlay"]["phase"], s["worked"]["eye"], s["due"]), ("finished", 0, []), "credited from the prompt")
+    check.eq(len(app.events("alreadyDone")), 1, "recorded")
+    app.ctl("advance", 4)
+    app.ctl("take", "move")
+    app.ctl("advance", 30)
+    s = app.ctl("prompt", "already")
+    check.eq((s["overlay"]["phase"], s["worked"]["move"]), ("finished", 0), "credited from the countdown")
+    check.eq([e["kinds"] for e in app.events("breakCompleted")], [["move"]], "countdown break completed")
 
 
 # --- Visual: menu bar stability, settings layout, app icon ------------------

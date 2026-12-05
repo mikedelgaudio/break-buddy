@@ -25,6 +25,11 @@ enum OverlayPhase: Equatable {
 enum AwayReason: String, CaseIterable, Comparable {
     case locked, asleep, displaysAsleep, switchedOut, idle
 
+    /// Locking, sleeping or switching users is a deliberate "I'm walking away": returning resets
+    /// every timer. Idle and displays sleeping can happen while you're still there, so those only
+    /// credit the breaks whose length the time away covered.
+    var isDeliberate: Bool { self == .locked || self == .asleep || self == .switchedOut }
+
     var label: String {
         switch self {
         case .idle: "No input from you"
@@ -108,6 +113,7 @@ final class AppModel {
     @ObservationIgnored private var lastTick: Date
     @ObservationIgnored private var lastPersist: Date
     @ObservationIgnored private var awaySince: Date?
+    @ObservationIgnored private var awayWasDeliberate = false
     @ObservationIgnored private var deferredWhileDue = false
     @ObservationIgnored private var timer: Timer?
 
@@ -281,7 +287,11 @@ final class AppModel {
 
     func awayBegan(_ reason: AwayReason, since: Date? = nil) {
         guard !awayReasons.contains(reason) else { return }
-        if awayReasons.isEmpty { awaySince = since ?? now }
+        if awayReasons.isEmpty {
+            awaySince = since ?? now
+            awayWasDeliberate = false
+        }
+        if reason.isDeliberate { awayWasDeliberate = true }
         awayReasons.insert(reason)
         suppressionChanged()
         emit("awayBegan", ["reason": reason.rawValue])
@@ -297,14 +307,15 @@ final class AppModel {
         }
         awaySince = nil
         let seconds = max(0, now.timeIntervalSince(since))
-        let credited = settings.creditTimeAway
-            ? Set(BreakKind.allCases.filter { seconds >= settings.duration($0) })
-            : []
+        let credited: Set<BreakKind> = !settings.creditTimeAway ? []
+            : awayWasDeliberate ? Set(settings.enabledKinds)
+            : Set(settings.enabledKinds.filter { seconds >= settings.duration($0) })
         scheduler.reset(credited)
         coordinator.credit(credited)
         if !credited.isEmpty { sink?.clearReminders() }
         suppressionChanged()
-        emit("returned", ["reason": reason.rawValue, "seconds": seconds, "credited": credited.sorted().map(\.rawValue)])
+        emit("returned", ["reason": reason.rawValue, "seconds": seconds, "deliberate": awayWasDeliberate,
+                          "credited": credited.sorted().map(\.rawValue)])
     }
 
     // MARK: Actions
@@ -332,6 +343,18 @@ final class AppModel {
         emit("promptSkipped", [:])
     }
 
+    /// "I already did it" on the prompt or countdown: credit the break now and show the done screen.
+    func markAlreadyDone() {
+        if let prompt {
+            emit("alreadyDone", ["kinds": prompt.kinds.sorted().map(\.rawValue)])
+            credit(prompt.kinds)
+            if usesOverlay { finishedBreak = (prompt.kinds, now.addingTimeInterval(Self.finishedDisplay)) }
+        } else if let activeBreak {
+            emit("alreadyDone", ["kinds": activeBreak.kinds.sorted().map(\.rawValue)])
+            finishBreak(activeBreak)
+        }
+    }
+
     func dismissFinished() {
         finishedBreak = nil
     }
@@ -348,7 +371,7 @@ final class AppModel {
 
     /// "Start break" from a reminder: whatever is due, or an eye break if nothing is.
     func startDueBreak() {
-        startBreak(due.isEmpty ? [.eye] : due)
+        startBreak(due.isEmpty ? Set(settings.enabledKinds.prefix(1)) : due)
     }
 
     func endBreakEarly() {

@@ -185,6 +185,7 @@ final class TestControl: ReminderSink {
             // prompt start|skip · prompt dismiss (the "done" screen) · prompt escape (Esc key)
             switch try arg(0) {
             case "start": model.startPromptedBreak()
+            case "already": model.markAlreadyDone()
             case "skip": model.skipPrompt()
             case "dismiss": model.dismissFinished()
             case "escape": BreakOverlayView.escape(model)

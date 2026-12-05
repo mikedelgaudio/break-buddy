@@ -16,6 +16,8 @@ enum ReminderStyle: String, Codable {
 }
 
 struct BreakSettings: Codable, Equatable {
+    var eyeBreaksEnabled = true
+    var moveBreaksEnabled = true
     var eyeIntervalMinutes: Double = 20
     var eyeDurationSeconds: Double = 20
     var moveIntervalMinutes: Double = 50
@@ -49,6 +51,12 @@ struct BreakSettings: Codable, Equatable {
         "com.apple.universalaccessd",
         "com.apple.cmio.ContinuityCaptureAgent",
     ]
+
+    func isEnabled(_ kind: BreakKind) -> Bool {
+        kind == .eye ? eyeBreaksEnabled : moveBreaksEnabled
+    }
+
+    var enabledKinds: [BreakKind] { BreakKind.allCases.filter(isEnabled) }
 
     func interval(_ kind: BreakKind) -> TimeInterval {
         (kind == .eye ? eyeIntervalMinutes : moveIntervalMinutes) * 60

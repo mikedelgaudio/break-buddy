@@ -193,6 +193,19 @@ private struct MainCard: View {
 
             Buttons(model: model, phase: phase)
 
+            switch phase {
+            case .prompt, .breaking:
+                Button("I already did it") { model.markAlreadyDone() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .underline(true, color: .white.opacity(0.3))
+                    .padding(.top, 20)
+            case .finished:
+                // Same height as the link, so the layout doesn't shift between screens.
+                Text(" ").font(.system(size: 14)).padding(.top, 20)
+            }
+
             Text(copy.footnote)
                 .font(.system(size: 13))
                 .foregroundStyle(.white.opacity(0.45))

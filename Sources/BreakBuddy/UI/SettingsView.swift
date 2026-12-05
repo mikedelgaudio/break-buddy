@@ -29,13 +29,21 @@ struct BreaksPane: View {
     var body: some View {
         let s = SettingsBindings(model: model)
         Form {
-            Section("Eye breaks — look at something far away") {
-                s.presets("Every", \.eyeIntervalMinutes, [15, 20, 30, 45, 60], label: SettingsBindings.minutes)
-                s.presets("For", \.eyeDurationSeconds, [20, 30, 60], label: SettingsBindings.seconds)
+            Section {
+                if model.settings.eyeBreaksEnabled {
+                    s.presets("Every", \.eyeIntervalMinutes, [15, 20, 30, 45, 60], label: SettingsBindings.minutes)
+                    s.presets("For", \.eyeDurationSeconds, [20, 30, 60], label: SettingsBindings.seconds)
+                }
+            } header: {
+                SectionSwitch(title: "Eye breaks — look at something far away", isOn: s.binding(\.eyeBreaksEnabled))
             }
-            Section("Movement breaks — stand up and move") {
-                s.presets("Every", \.moveIntervalMinutes, [30, 45, 50, 60, 90], label: SettingsBindings.minutes)
-                s.presets("For", \.moveDurationSeconds, [60, 120, 180, 300], label: SettingsBindings.seconds)
+            Section {
+                if model.settings.moveBreaksEnabled {
+                    s.presets("Every", \.moveIntervalMinutes, [30, 45, 50, 60, 90], label: SettingsBindings.minutes)
+                    s.presets("For", \.moveDurationSeconds, [60, 120, 180, 300], label: SettingsBindings.seconds)
+                }
+            } header: {
+                SectionSwitch(title: "Movement breaks — stand up and move", isOn: s.binding(\.moveBreaksEnabled))
             }
             Section("Reminders") {
                 Picker("Show breaks as", selection: s.binding(\.reminderStyle)) {
@@ -53,6 +61,8 @@ struct BreaksPane: View {
                 Button("Restore Defaults") {
                     model.updateSettings { settings in
                         let defaults = BreakSettings()
+                        settings.eyeBreaksEnabled = defaults.eyeBreaksEnabled
+                        settings.moveBreaksEnabled = defaults.moveBreaksEnabled
                         settings.eyeIntervalMinutes = defaults.eyeIntervalMinutes
                         settings.eyeDurationSeconds = defaults.eyeDurationSeconds
                         settings.moveIntervalMinutes = defaults.moveIntervalMinutes
@@ -107,7 +117,7 @@ struct MeetingsPane: View {
             } header: {
                 Text("Stepping away")
             } footer: {
-                Text("Only your keyboard, mouse and trackpad count; agents working on their own don't. Watching a video or a meeting counts as screen time. Locked, asleep and idle time count as away.")
+                Text("Locking or sleeping your Mac resets the timers. Idle time counts as a break once it covers the break's length. Only your keyboard, mouse and trackpad count as you; agents working on their own don't. Watching a video or a meeting counts as screen time.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -197,6 +207,23 @@ struct GeneralPane: View {
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A section title with an on/off switch at the trailing edge.
+struct SectionSwitch: View {
+    let title: String
+    let isOn: Binding<Bool>
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        }
     }
 }
 

@@ -7,7 +7,8 @@ catch-up break after the meeting ends and a short grace period passes.
 Breaks appear as a full-screen splash on every display (blurred desktop, countdown ring,
 Start / Snooze / Skip). The prompt starts the break by itself after 10 seconds — except after a
 meeting, when it waits for a click — then a "Nice break" screen confirms the timer restarted.
-Esc always gets you out. Settings → Breaks can switch to plain notifications instead.
+Esc always gets you out, and "I already did it" credits a break you took on your own.
+Settings → Breaks can switch to plain notifications, or turn eye or movement breaks off.
 
 ## Install
 
@@ -70,7 +71,7 @@ Control commands: `advance <sec>`, `set-time <yyyy-MM-ddTHH:mm:ss>`, `presentati
 `signal <name> on|off`, `pause <min>|tomorrow`, `resume`, `lock`, `unlock`, `sleep`, `wake`,
 `displays-sleep`, `displays-wake`, `detect mic <bundleID> <name> on|off`, `detect mic-unattributed on|off`,
 `detect camera on|off`, `detect fail <message>`, `detect ok`, `input human|agent|present`,
-`prompt start|skip|dismiss|escape`, `render overlay <png> [secondary]`, `render menubar <png>`, `render settings breaks|meetings|schedule|general <png> [dark]`, `take eye|move|both`, `end-break`,
+`prompt start|already|skip|dismiss|escape`, `render overlay <png> [secondary]`, `render menubar <png>`, `render settings breaks|meetings|schedule|general <png> [dark]`, `take eye|move|both`, `end-break`,
 `credit eye|move|both|due`, `snooze`, `settings '<json patch>'`, `state`, `quit`.
 
 ## Time-away and restart policy
@@ -90,10 +91,11 @@ Control commands: `advance <sec>`, `set-time <yyyy-MM-ddTHH:mm:ss>`, `presentati
   `caffeinate`-style tools are ignored, so neither looks like watching. Caveat: tools that post synthetic HID
   events with Accessibility permission (computer-use agents, mouse jigglers) may still look
   like you.
-- **Returning from lock/sleep/idle** credits each break type whose duration the time away covered
-  (20s+ → eye, 2m+ → movement with defaults). Toggle: *Count locked or asleep time as a break*.
-  Idle keyboard/mouse is never treated as a break. Returning gets the same grace period as a
-  meeting ending, so an overdue break isn't announced the instant you unlock.
+- **Locking, sleeping or switching users** means you walked away: coming back resets both
+  timers, however short the lock. **Idle or displays sleeping** can happen while you're still
+  there, so those only credit the break types whose length the time away covered (20s+ → eye,
+  2m+ → movement with defaults). Toggle: *Count time away as a break*. Returning gets the same
+  grace period as a meeting ending, so an overdue break isn't announced the instant you unlock.
 - **Sleep/clock jumps**: a tick more than 15s after the last is reconciled, never replayed.
 - **Restarts**: timer state is saved every 15s and on every action/quit. A relaunch restores
   it; the time the app wasn't running counts as neither work nor a break. After 30+ minutes

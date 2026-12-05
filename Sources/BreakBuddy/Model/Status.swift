@@ -21,7 +21,8 @@ extension AppModel {
         }
         if !isWorkingTime { return "Outside working hours" }
         if let overdue = Self.overdue(due) { return overdue }
-        return "Eyes in \(Self.short(scheduler.remaining(.eye, settings))) · Move in \(Self.short(scheduler.remaining(.move, settings)))"
+        let next = settings.enabledKinds.map { "\($0 == .eye ? "Eyes" : "Move") in \(Self.short(scheduler.remaining($0, settings)))" }
+        return next.isEmpty ? "Breaks are off" : next.joined(separator: " · ")
     }
 
     var menuBarSymbol: String {
@@ -37,7 +38,8 @@ extension AppModel {
     var menuBarText: String {
         if let active = activeBreak { return Self.short(active.endsAt.timeIntervalSince(now)) }
         if isAway || pausedUntil != nil || !suppressionReasons.isEmpty || !due.isEmpty || !isWorkingTime { return "" }
-        return Self.short(BreakKind.allCases.map { scheduler.remaining($0, settings) }.min() ?? 0)
+        guard let soonest = settings.enabledKinds.map({ scheduler.remaining($0, settings) }).min() else { return "" }
+        return Self.short(soonest)
     }
 
     var detectionStatusText: String {

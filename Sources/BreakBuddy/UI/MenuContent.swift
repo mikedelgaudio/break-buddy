@@ -16,10 +16,13 @@ struct MenuContent: View {
         if model.activeBreak != nil {
             Button("End break early") { model.endBreakEarly() }
         } else {
-            Menu("Take break now") {
-                Button("Eye") { model.startBreak([.eye]) }
-                Button("Movement") { model.startBreak([.move]) }
-                Button("Combined") { model.startBreak([.eye, .move]) }
+            let kinds = model.settings.enabledKinds
+            if !kinds.isEmpty {
+                Menu("Take break now") {
+                    if kinds.contains(.eye) { Button("Eye") { model.startBreak([.eye]) } }
+                    if kinds.contains(.move) { Button("Movement") { model.startBreak([.move]) } }
+                    if kinds.count > 1 { Button("Combined") { model.startBreak([.eye, .move]) } }
+                }
             }
         }
         if !model.due.isEmpty && model.activeBreak == nil {
