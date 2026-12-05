@@ -963,7 +963,7 @@ def menu_bar_width_is_stable(app, check):
     check.eq(len(set(break_widths.values())), 1, "distinct widths during break")
 
 
-@scenario
+@scenario(overlay=True)  # default settings, so the Breaks tab shows every row it has out of the box
 def settings_panes_are_wide_and_short(app, check):
     """Each settings pane renders at 600pt wide and stays under 480pt tall, in light and dark mode."""
     app.ctl("detect", "mic", *TEAMS, "on")

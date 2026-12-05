@@ -45,30 +45,31 @@ struct BreaksPane: View {
             } header: {
                 SectionSwitch(title: "Movement breaks — stand up and move", isOn: s.binding(\.moveBreaksEnabled))
             }
-            Section("Reminders") {
+            Section {
                 Picker("Show breaks as", selection: s.binding(\.reminderStyle)) {
                     Text("Full screen").tag(ReminderStyle.fullScreen)
                     Text("Notification").tag(ReminderStyle.notification)
                 }
                 .pickerStyle(.segmented)
-                if model.settings.reminderStyle == .fullScreen {
-                    Toggle("After meetings, wait for me to start the break", isOn: s.binding(\.catchUpRequiresClick))
-                }
                 s.presets("Snooze / remind again after", \.snoozeMinutes, [5, 10, 15, 30], label: SettingsBindings.minutes)
-            }
-            HStack {
-                Spacer()
-                Button("Restore Defaults") {
-                    model.updateSettings { settings in
-                        let defaults = BreakSettings()
-                        settings.eyeBreaksEnabled = defaults.eyeBreaksEnabled
-                        settings.moveBreaksEnabled = defaults.moveBreaksEnabled
-                        settings.eyeIntervalMinutes = defaults.eyeIntervalMinutes
-                        settings.eyeDurationSeconds = defaults.eyeDurationSeconds
-                        settings.moveIntervalMinutes = defaults.moveIntervalMinutes
-                        settings.moveDurationSeconds = defaults.moveDurationSeconds
-                        settings.snoozeMinutes = defaults.snoozeMinutes
+            } header: {
+                Text("Reminders")
+            } footer: {
+                HStack {
+                    Spacer()
+                    Button("Restore Defaults") {
+                        model.updateSettings { settings in
+                            let defaults = BreakSettings()
+                            settings.eyeBreaksEnabled = defaults.eyeBreaksEnabled
+                            settings.moveBreaksEnabled = defaults.moveBreaksEnabled
+                            settings.eyeIntervalMinutes = defaults.eyeIntervalMinutes
+                            settings.eyeDurationSeconds = defaults.eyeDurationSeconds
+                            settings.moveIntervalMinutes = defaults.moveIntervalMinutes
+                            settings.moveDurationSeconds = defaults.moveDurationSeconds
+                            settings.snoozeMinutes = defaults.snoozeMinutes
+                        }
                     }
+                    .controlSize(.small)
                 }
             }
         }
@@ -87,6 +88,25 @@ struct MeetingsPane: View {
                 Toggle("Hold reminders while an app is using the microphone", isOn: s.binding(\.detectMicrophone))
                 Toggle("Hold reminders while the camera is on", isOn: s.binding(\.detectCamera))
                 s.presets("After a meeting, wait", \.graceSeconds, [0, 30, 60, 120], label: SettingsBindings.seconds)
+                if model.settings.reminderStyle == .fullScreen {
+                    Toggle("After a meeting, wait for me to start the break", isOn: s.binding(\.catchUpRequiresClick))
+                }
+                LabeledContent("Ignore microphone use by") {
+                    let seen = model.seenMicApps.sorted { $0.value < $1.value }
+                    let ignored = seen.filter { model.settings.ignoredApps.contains($0.key) }.map(\.value)
+                    Menu(ignored.isEmpty ? "No apps" : ignored.joined(separator: ", ")) {
+                        if seen.isEmpty {
+                            Text("Apps appear here once they use the microphone")
+                        } else {
+                            ForEach(seen, id: \.key) { id, name in
+                                Toggle(name, isOn: s.ignoreBinding(id))
+                            }
+                        }
+                        Divider()
+                        Text("Dictation and Siri are always ignored")
+                    }
+                    .fixedSize()
+                }
             } header: {
                 HStack {
                     Text("Meeting detection")
@@ -95,29 +115,12 @@ struct MeetingsPane: View {
                 }
             }
             Section {
-                let seen = model.seenMicApps.sorted { $0.value < $1.value }
-                if seen.isEmpty {
-                    Text("Apps appear here once they use the microphone.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(seen, id: \.key) { id, name in
-                        Toggle(name, isOn: s.ignoreBinding(id)).help(id)
-                    }
-                }
-            } header: {
-                Text("Ignore these apps")
-            } footer: {
-                Text("Dictation and Siri are always ignored.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Section {
                 s.presets("Away after no input for", \.idleMinutes, [2, 3, 5, 10, 15], label: SettingsBindings.minutes)
                 Toggle("Count time away as a break", isOn: s.binding(\.creditTimeAway))
             } header: {
                 Text("Stepping away")
             } footer: {
-                Text("Locking or sleeping your Mac resets the timers. Idle time counts as a break once it covers the break's length. Only your keyboard, mouse and trackpad count as you; agents working on their own don't. Watching a video or a meeting counts as screen time.")
+                Text("Locking or sleeping your Mac resets the timers. Only your own keyboard and mouse count as you; videos and meetings count as screen time.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
